@@ -6,6 +6,7 @@ function createInitialState() {
     day: 1,
     segment: "Morning",
     supplies: 12,
+    hp: 12, gold: 0, rank: 1,
     safety: 5,
     prosperity: 3,
     knownRumors: [],
@@ -20,22 +21,6 @@ function createInitialState() {
 }
 
 let state = createInitialState();
-const state = {
-  day: 1,
-  segment: "Morning",
-  supplies: 12,
-  safety: 5,
-  prosperity: 3,
-  knownRumors: [],
-  hexes: Array.from({ length: 9 }).map((_, idx) => ({
-    id: idx + 1,
-    terrain: ["Forest", "Ruins", "Hills", "Marsh"][idx % 4],
-    danger: 2 + Math.floor(Math.random() * 4),
-    explored: false,
-  })),
-};
-
-const SEGMENTS = ["Morning", "Midday", "Evening", "Night"];
 
 const worldState = document.getElementById("worldState");
 const hexGrid = document.getElementById("hexGrid");
@@ -44,7 +29,6 @@ const encounterBox = document.getElementById("encounterBox");
 
 document.getElementById("restBtn").addEventListener("click", restInHearthvale);
 document.getElementById("resetBtn").addEventListener("click", resetRun);
-document.getElementById("restBtn").addEventListener("click", restInHearthvale);
 
 function addLog(text, tone = "") {
   const div = document.createElement("div");
@@ -96,18 +80,24 @@ function resolveEncounter(choice) {
   if (!encounter) return;
 
   const hex = state.hexes.find((h) => h.id === encounter.hexId);
-  const outcomeRoll = Math.random();
+  if (encounter.type === "Threat" && choice === "Engage") {
+    if (encounter.enemyHp == null) encounter.enemyHp = 6 + hex.danger;
+    encounter.enemyHp -= 3 + state.rank;
+    if (encounter.enemyHp > 0) {
+      state.hp = Math.max(0, state.hp - 2);
+      if (state.hp > 0) { addLog("Your strike lands. The foe retaliates for 2 damage.", "warn"); render(); return; }
+      state.hp = 6; state.supplies = Math.max(0,state.supplies-2); state.activeEncounter=null; advanceTime(1); addLog("Hearthvale scouts rescue you. Recover before returning.", "bad"); render(); return;
+    }
+  }
 
   if (encounter.type === "Threat") {
     if (choice === "Engage") {
-      if (outcomeRoll < 0.7) {
+
+        state.gold += 3; state.rank = 1 + Math.floor(state.gold / 9);
         hex.danger = Math.max(0, hex.danger - 2);
         state.safety = Math.min(10, state.safety + 1);
         addLog("You break the threat and secure safer roads.", "good");
-      } else {
-        state.supplies = Math.max(0, state.supplies - 2);
-        addLog("The clash drains supplies before you pull back.", "warn");
-      }
+
     } else if (choice === "Observe") {
       maybeAddRumor(hex, false);
       addLog("You study tracks and return with useful warnings.", "");
@@ -120,7 +110,8 @@ function resolveEncounter(choice) {
   if (encounter.type === "Opportunity") {
     if (choice === "Engage") {
       state.prosperity = Math.min(10, state.prosperity + 2);
-      state.supplies = Math.min(20, state.supplies + 1);
+      state.hp = Math.min(12,state.hp+4);
+  state.supplies = Math.min(20, state.supplies + 1);
       maybeAddRumor(hex, true);
       addLog("The deal pays off; Hearthvale hears good news.", "good");
     } else if (choice === "Observe") {
@@ -147,27 +138,6 @@ function resolveEncounter(choice) {
   advanceTime(1);
   state.activeEncounter = null;
   render();
-    addLog("Trade caravans trickle in. Hearthvale feels a little stronger.", "good");
-  }
-}
-
-function encounter(hex) {
-  const roll = Math.random();
-  if (roll < 0.35) {
-    hex.danger = Math.max(0, hex.danger - 1);
-    state.safety = Math.min(10, state.safety + 1);
-    state.supplies += 1;
-    addLog(`You drove off threats in Hex ${hex.id}. The road feels safer.`, "good");
-  } else if (roll < 0.7) {
-    state.supplies = Math.max(0, state.supplies - 2);
-    hex.danger = Math.min(10, hex.danger + 1);
-    addLog(`An ambush in Hex ${hex.id} cost supplies. Rumors spread at the tavern.`, "warn");
-    maybeAddRumor(hex);
-  } else {
-    state.prosperity = Math.min(10, state.prosperity + 1);
-    addLog(`A traveler shared profitable routes near Hex ${hex.id}.`, "good");
-    maybeAddRumor(hex, true);
-  }
 }
 
 function maybeAddRumor(hex, positive = false) {
@@ -184,10 +154,6 @@ function travelToHex(hex) {
   advanceTime(1);
   addLog(`You travel to Hex ${hex.id} (${hex.terrain}).`, "");
   startEncounter(hex);
-  hex.explored = true;
-  advanceTime(1);
-  addLog(`You travel to Hex ${hex.id} (${hex.terrain}).`, "");
-  encounter(hex);
   render();
 }
 
@@ -226,8 +192,9 @@ function renderEncounter() {
   encounterBox.innerHTML = `
     <p><strong>${e.type}</strong></p>
     <p>${e.text}</p>
+    ${e.enemyHp != null ? `<p>Foe vitality: ${e.enemyHp}</p>` : ""}
     <div class="encounter-actions">
-      <button data-choice="Engage">Engage</button>
+      <button data-choice="Engage">${e.type === "Threat" ? "Strike" : "Engage"}</button>
       <button data-choice="Observe">Observe</button>
       <button data-choice="Avoid">Avoid</button>
     </div>
@@ -241,6 +208,7 @@ function renderEncounter() {
 function render() {
   worldState.innerHTML = `
     <p><strong>Time:</strong> Day ${state.day}, ${state.segment}</p>
+    <p><strong>Vitality:</strong> ${state.hp}/12 · <strong>Gold:</strong> ${state.gold} · <strong>Rank:</strong> ${state.rank}</p>
     <p><strong>Supplies:</strong> ${state.supplies}</p>
     <p><strong>Hearthvale Safety:</strong> ${state.safety}/10</p>
     <p><strong>Hearthvale Prosperity:</strong> ${state.prosperity}/10</p>
@@ -263,8 +231,6 @@ function render() {
   renderEncounter();
 }
 
-addLog("Session 1.2: choose your response in encounters.", "good");
-}
 
 addLog("Session 1 prototype initialized. Hearthvale awaits.");
 render();
