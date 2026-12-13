@@ -71,7 +71,7 @@ function startEncounter(hex) {
     Mystery: `Strange signs circle an old marker in Hex ${hex.id}.`,
   };
 
-  state.activeEncounter = { hexId: hex.id, type, text: flavor[type] };
+  state.activeEncounter = { hexId: hex.id, type, text: flavor[type], enemyHp: type === "Threat" ? 6 + hex.danger : null };
   renderEncounter();
 }
 
@@ -110,8 +110,7 @@ function resolveEncounter(choice) {
   if (encounter.type === "Opportunity") {
     if (choice === "Engage") {
       state.prosperity = Math.min(10, state.prosperity + 2);
-      state.hp = Math.min(12,state.hp+4);
-  state.supplies = Math.min(20, state.supplies + 1);
+      state.supplies = Math.min(20, state.supplies + 1);
       maybeAddRumor(hex, true);
       addLog("The deal pays off; Hearthvale hears good news.", "good");
     } else if (choice === "Observe") {
@@ -163,6 +162,7 @@ function restInHearthvale() {
     return;
   }
   advanceTime(1);
+  state.hp = Math.min(12,state.hp+4);
   state.supplies = Math.min(20, state.supplies + 1);
   addLog("You regroup in Hearthvale and prepare for the next push.", "");
   render();
@@ -218,7 +218,7 @@ function render() {
   hexGrid.innerHTML = "";
   state.hexes.forEach((hex) => {
     const btn = document.createElement("button");
-    btn.className = "hex-btn";
+    btn.className = "hex-btn terrain-" + hex.terrain.toLowerCase();
     btn.disabled = Boolean(state.activeEncounter);
     btn.innerHTML = `
       <div><strong>Hex ${hex.id}</strong> — ${hex.terrain}</div>
