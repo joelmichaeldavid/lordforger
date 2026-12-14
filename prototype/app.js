@@ -6,7 +6,7 @@ function createInitialState() {
     day: 1,
     segment: "Morning",
     supplies: 12,
-    hp: 12, gold: 0, rank: 1,
+    hp: 12, gold: 0, rank: 1, xp: 0, weapon: 0, armor: 0,
     safety: 5,
     prosperity: 3,
     knownRumors: [],
@@ -20,7 +20,24 @@ function createInitialState() {
   };
 }
 
-let state = createInitialState();
+const SAVE_KEY = "lordforger-v2";
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (saved && saved.version === 2 && Array.isArray(saved.state.hexes) && saved.state.hexes.length === 9) return saved.state;
+  } catch (_) {}
+  return createInitialState();
+}
+let state = loadState();
+function saveState() { try { localStorage.setItem(SAVE_KEY, JSON.stringify({version:2,state})); } catch (_) {} }
+function upgrade(kind) {
+  if (state.activeEncounter || !["weapon","armor"].includes(kind)) return;
+  const cost = 6 + state[kind] * 6;
+  if (state.gold < cost || state[kind] >= 3) return;
+  state.gold -= cost; state[kind]++;
+  addLog(kind === "weapon" ? "The smith reforges your blade." : "The smith reinforces your armor.", "good");
+  render();
+}
 
 const worldState = document.getElementById("worldState");
 const hexGrid = document.getElementById("hexGrid");
@@ -82,10 +99,10 @@ function resolveEncounter(choice) {
   const hex = state.hexes.find((h) => h.id === encounter.hexId);
   if (encounter.type === "Threat" && choice === "Engage") {
     if (encounter.enemyHp == null) encounter.enemyHp = 6 + hex.danger;
-    encounter.enemyHp -= 3 + state.rank;
+    encounter.enemyHp -= 3 + state.rank + state.weapon;
     if (encounter.enemyHp > 0) {
-      state.hp = Math.max(0, state.hp - 2);
-      if (state.hp > 0) { addLog("Your strike lands. The foe retaliates for 2 damage.", "warn"); render(); return; }
+      state.hp = Math.max(0, state.hp - Math.max(1, 2 - state.armor));
+      if (state.hp > 0) { addLog("Your strike lands. The foe retaliates.", "warn"); render(); return; }
       state.hp = 6; state.supplies = Math.max(0,state.supplies-2); state.activeEncounter=null; advanceTime(1); addLog("Hearthvale scouts rescue you. Recover before returning.", "bad"); render(); return;
     }
   }
@@ -93,7 +110,7 @@ function resolveEncounter(choice) {
   if (encounter.type === "Threat") {
     if (choice === "Engage") {
 
-        state.gold += 3; state.rank = 1 + Math.floor(state.gold / 9);
+        state.gold += 3; state.xp += 3; state.rank = 1 + Math.floor(state.xp / 9);
         hex.danger = Math.max(0, hex.danger - 2);
         state.safety = Math.min(10, state.safety + 1);
         addLog("You break the threat and secure safer roads.", "good");
@@ -169,6 +186,7 @@ function restInHearthvale() {
 }
 
 function resetRun() {
+  if (!confirm("Start a new expedition? Your saved progress will be replaced.")) return;
   state = createInitialState();
   logEl.innerHTML = "";
   addLog("A new expedition begins from Hearthvale.", "good");
@@ -206,15 +224,20 @@ function renderEncounter() {
 }
 
 function render() {
+  saveState();
   worldState.innerHTML = `
     <p><strong>Time:</strong> Day ${state.day}, ${state.segment}</p>
     <p><strong>Vitality:</strong> ${state.hp}/12 · <strong>Gold:</strong> ${state.gold} · <strong>Rank:</strong> ${state.rank}</p>
+    <p><strong>Experience:</strong> ${state.xp} · Next rank at ${state.rank * 9} XP</p>
+    <p><strong>Smithy</strong> · Blade +${state.weapon} · Armor +${state.armor}</p>
+    <div class="controls-row">${["weapon","armor"].map(kind => `<button data-upgrade="${kind}" ${state.activeEncounter || state.gold < 6 + state[kind]*6 || state[kind]>=3 ? "disabled" : ""}>${kind === "weapon" ? "Forge blade" : "Reinforce armor"} · ${state[kind]>=3 ? "Max" : (6+state[kind]*6)+"g"}</button>`).join("")}</div>
     <p><strong>Supplies:</strong> ${state.supplies}</p>
     <p><strong>Hearthvale Safety:</strong> ${state.safety}/10</p>
     <p><strong>Hearthvale Prosperity:</strong> ${state.prosperity}/10</p>
     <p><strong>Latest Rumors:</strong><br>${state.knownRumors.slice(-2).join("<br>") || "No rumors yet."}</p>
   `;
 
+  worldState.querySelectorAll("[data-upgrade]").forEach(btn => btn.addEventListener("click", () => upgrade(btn.dataset.upgrade)));
   hexGrid.innerHTML = "";
   state.hexes.forEach((hex) => {
     const btn = document.createElement("button");
