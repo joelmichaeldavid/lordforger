@@ -92,6 +92,10 @@ function startEncounter(hex) {
   renderEncounter();
 }
 
+function enemyDamage(hex, armor) {
+  return Math.max(1, 4 + Math.floor(hex.danger / 3) - armor);
+}
+
 function resolveEncounter(choice) {
   const encounter = state.activeEncounter;
   if (!encounter) return;
@@ -101,7 +105,7 @@ function resolveEncounter(choice) {
     if (encounter.enemyHp == null) encounter.enemyHp = 6 + hex.danger;
     encounter.enemyHp -= 3 + state.rank + state.weapon;
     if (encounter.enemyHp > 0) {
-      state.hp = Math.max(0, state.hp - Math.max(1, 2 - state.armor));
+      state.hp = Math.max(0, state.hp - enemyDamage(hex, state.armor));
       if (state.hp > 0) { addLog("Your strike lands. The foe retaliates.", "warn"); render(); return; }
       state.hp = 6; state.supplies = Math.max(0,state.supplies-2); state.activeEncounter=null; advanceTime(1); addLog("Hearthvale scouts rescue you. Recover before returning.", "bad"); render(); return;
     }
@@ -126,10 +130,11 @@ function resolveEncounter(choice) {
 
   if (encounter.type === "Opportunity") {
     if (choice === "Engage") {
+      state.gold += 2; state.xp += 1; state.rank = 1 + Math.floor(state.xp / 9);
       state.prosperity = Math.min(10, state.prosperity + 2);
       state.supplies = Math.min(20, state.supplies + 1);
       maybeAddRumor(hex, true);
-      addLog("The deal pays off; Hearthvale hears good news.", "good");
+      addLog("The deal pays off: +2 gold, +1 XP. Hearthvale hears good news.", "good");
     } else if (choice === "Observe") {
       state.prosperity = Math.min(10, state.prosperity + 1);
       addLog("You gather intel and take a smaller gain.", "");
@@ -210,7 +215,7 @@ function renderEncounter() {
   encounterBox.innerHTML = `
     <p><strong>${e.type}</strong></p>
     <p>${e.text}</p>
-    ${e.enemyHp != null ? `<p>Foe vitality: ${e.enemyHp}</p>` : ""}
+    ${e.enemyHp != null ? `<p>Foe vitality: ${e.enemyHp} · Retaliation: ${enemyDamage(state.hexes.find(h => h.id === e.hexId), state.armor)} · Your strike: ${3 + state.rank + state.weapon}</p>` : ""}
     <div class="encounter-actions">
       <button data-choice="Engage">${e.type === "Threat" ? "Strike" : "Engage"}</button>
       <button data-choice="Observe">Observe</button>
