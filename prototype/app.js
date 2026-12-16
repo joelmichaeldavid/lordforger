@@ -1,5 +1,8 @@
 const SEGMENTS = ["Morning", "Midday", "Evening", "Night"];
 const ENCOUNTER_TYPES = ["Threat", "Opportunity", "Mystery"];
+const REGION_NAMES = ["Whispering Woods","Old Watchtower","Stonebreak Ridge","Reedwater Fen","Foxglove Grove","Fallen Abbey","Sunmeadow Hills","Silvermere Marsh","Oakheart Wood"];
+function regionName(hex) { return REGION_NAMES[hex.id - 1] || `Hex ${hex.id}`; }
+function encounterType(hex, roll) { return hex.danger === 0 ? (roll < .5 ? "Opportunity" : "Mystery") : ENCOUNTER_TYPES[Math.floor(roll * 3)]; }
 
 function createInitialState() {
   return {
@@ -80,12 +83,12 @@ function passiveWorldTick() {
 }
 
 function startEncounter(hex) {
-  const type = ENCOUNTER_TYPES[Math.floor(Math.random() * ENCOUNTER_TYPES.length)];
+  const type = encounterType(hex, Math.random());
 
   const flavor = {
-    Threat: `Shadows move in Hex ${hex.id}. Something watches from the ${hex.terrain.toLowerCase()}.`,
-    Opportunity: `A traveler flags you down in Hex ${hex.id} with a risky offer.`,
-    Mystery: `Strange signs circle an old marker in Hex ${hex.id}.`,
+    Threat: `${regionName(hex)}: a territorial beast blocks the road.`,
+    Opportunity: `${regionName(hex)}: a traveling merchant offers supplies in exchange for safe passage.`,
+    Mystery: `${regionName(hex)}: strange signs circle an old marker.`,
   };
 
   state.activeEncounter = { hexId: hex.id, type, text: flavor[type], enemyHp: type === "Threat" ? 6 + hex.danger : null };
@@ -145,9 +148,12 @@ function resolveEncounter(choice) {
 
   if (encounter.type === "Mystery") {
     if (choice === "Engage") {
-      state.supplies = Math.max(0, state.supplies - 1);
-      state.knownRumors.push(`"Odd lights still linger near Hex ${hex.id}."`);
-      addLog("You investigate deeply; unsettling clues follow you home.", "warn");
+      if (!hex.relicFound && state.supplies > 0) {
+        state.supplies--; hex.relicFound = true; state.gold += 2; state.xp += 2; state.rank = 1 + Math.floor(state.xp / 9);
+        state.prosperity = Math.min(10, state.prosperity + 1);
+        addLog("You recover a relic for Hearthvale: +2 gold, +2 XP.", "good");
+      } else { addLog(hex.relicFound ? "The marker has already yielded its relic." : "You need a supply to investigate safely.", "warn"); }
+      maybeAddRumor(hex, false);
     } else if (choice === "Observe") {
       maybeAddRumor(hex, false);
       addLog("You record what you saw and map safer routes.", "good");
@@ -217,7 +223,7 @@ function renderEncounter() {
     <p>${e.text}</p>
     ${e.enemyHp != null ? `<p>Foe vitality: ${e.enemyHp} · Retaliation: ${enemyDamage(state.hexes.find(h => h.id === e.hexId), state.armor)} · Your strike: ${3 + state.rank + state.weapon}</p>` : ""}
     <div class="encounter-actions">
-      <button data-choice="Engage">${e.type === "Threat" ? "Strike" : "Engage"}</button>
+      <button data-choice="Engage">${e.type === "Threat" ? "Strike" : e.type === "Mystery" ? "Investigate" : "Trade"}</button>
       <button data-choice="Observe">Observe</button>
       <button data-choice="Avoid">Avoid</button>
     </div>
@@ -249,8 +255,8 @@ function render() {
     btn.className = "hex-btn terrain-" + hex.terrain.toLowerCase();
     btn.disabled = Boolean(state.activeEncounter);
     btn.innerHTML = `
-      <div><strong>Hex ${hex.id}</strong> — ${hex.terrain}</div>
-      <div class="hex-meta">${hex.explored ? "Visited" : "Unknown"} · ${dangerLabel(hex.danger)}</div>
+      <div><strong>${regionName(hex)}</strong></div>
+      <div class="hex-meta">${hex.explored ? "Visited" : "Unknown"} · ${hex.terrain} · ${hex.danger === 0 ? "Secured" : dangerLabel(hex.danger)}</div>
     `;
     btn.addEventListener("click", () => travelToHex(hex));
     hexGrid.appendChild(btn);
