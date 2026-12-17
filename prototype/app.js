@@ -104,9 +104,18 @@ function resolveEncounter(choice) {
   if (!encounter) return;
 
   const hex = state.hexes.find((h) => h.id === encounter.hexId);
+  if (encounter.type === "Threat" && choice === "Guard") {
+    if (encounter.prepared) return;
+    const guardCost = Math.max(0, enemyDamage(hex, state.armor) - 2);
+    if (state.hp <= guardCost) return;
+    state.hp -= guardCost;
+    encounter.prepared = true;
+    addLog("You brace and find an opening. Your next strike deals +3 damage.", "good"); render(); return;
+  }
   if (encounter.type === "Threat" && choice === "Engage") {
     if (encounter.enemyHp == null) encounter.enemyHp = 6 + hex.danger;
-    encounter.enemyHp -= 3 + state.rank + state.weapon;
+    encounter.enemyHp -= 3 + state.rank + state.weapon + (encounter.prepared ? 3 : 0);
+    encounter.prepared = false;
     if (encounter.enemyHp > 0) {
       state.hp = Math.max(0, state.hp - enemyDamage(hex, state.armor));
       if (state.hp > 0) { addLog("Your strike lands. The foe retaliates.", "warn"); render(); return; }
@@ -179,7 +188,7 @@ function travelToHex(hex) {
   if (state.activeEncounter) return;
   hex.explored = true;
   advanceTime(1);
-  addLog(`You travel to Hex ${hex.id} (${hex.terrain}).`, "");
+  addLog(`You travel to ${regionName(hex)} (${hex.terrain}).`, "");
   startEncounter(hex);
   render();
 }
@@ -221,10 +230,11 @@ function renderEncounter() {
   encounterBox.innerHTML = `
     <p><strong>${e.type}</strong></p>
     <p>${e.text}</p>
-    ${e.enemyHp != null ? `<p>Foe vitality: ${e.enemyHp} · Retaliation: ${enemyDamage(state.hexes.find(h => h.id === e.hexId), state.armor)} · Your strike: ${3 + state.rank + state.weapon}</p>` : ""}
+    ${e.enemyHp != null ? `<p>Foe vitality: ${e.enemyHp} · Retaliation: ${enemyDamage(state.hexes.find(h => h.id === e.hexId), state.armor)} · Your strike: ${3 + state.rank + state.weapon + (e.prepared ? 3 : 0)}</p>` : ""}
     <div class="encounter-actions">
       <button data-choice="Engage">${e.type === "Threat" ? "Strike" : e.type === "Mystery" ? "Investigate" : "Trade"}</button>
-      <button data-choice="Observe">Observe</button>
+      ${e.type === "Threat" ? `<button data-choice="Guard" ${e.prepared || state.hp <= Math.max(0, enemyDamage(state.hexes.find(h => h.id === e.hexId), state.armor)-2) ? "disabled" : ""}>Brace · next strike +3</button>` : ""}
+      <button data-choice="Observe">${e.type === "Threat" ? "Scout & retreat" : "Observe"}</button>
       <button data-choice="Avoid">Avoid</button>
     </div>
   `;
@@ -242,6 +252,9 @@ function render() {
     <p><strong>Experience:</strong> ${state.xp} · Next rank at ${state.rank * 9} XP</p>
     <p><strong>Smithy</strong> · Blade +${state.weapon} · Armor +${state.armor}</p>
     <div class="controls-row">${["weapon","armor"].map(kind => `<button data-upgrade="${kind}" ${state.activeEncounter || state.gold < 6 + state[kind]*6 || state[kind]>=3 ? "disabled" : ""}>${kind === "weapon" ? "Forge blade" : "Reinforce armor"} · ${state[kind]>=3 ? "Max" : (6+state[kind]*6)+"g"}</button>`).join("")}</div>
+    <p><strong>Expedition goal:</strong> Secure all nine regions and recover their relics.</p>
+    <p>Roads secured: ${state.hexes.filter(h=>h.danger===0).length}/9 · Relics: ${state.hexes.filter(h=>h.relicFound).length}/9</p>
+    ${state.hexes.every(h=>h.danger===0 && h.relicFound) ? "<p><strong>Hearthvale restored! Your legend has begun.</strong></p>" : ""}
     <p><strong>Supplies:</strong> ${state.supplies}</p>
     <p><strong>Hearthvale Safety:</strong> ${state.safety}/10</p>
     <p><strong>Hearthvale Prosperity:</strong> ${state.prosperity}/10</p>
