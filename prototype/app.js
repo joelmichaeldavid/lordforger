@@ -2,7 +2,7 @@ const SEGMENTS = ["Morning", "Midday", "Evening", "Night"];
 const ENCOUNTER_TYPES = ["Threat", "Opportunity", "Mystery"];
 const REGION_NAMES = ["Whispering Woods","Old Watchtower","Stonebreak Ridge","Reedwater Fen","Foxglove Grove","Fallen Abbey","Sunmeadow Hills","Silvermere Marsh","Oakheart Wood"];
 function regionName(hex) { return REGION_NAMES[hex.id - 1] || `Hex ${hex.id}`; }
-function encounterType(hex, roll) { return hex.danger === 0 ? (roll < .5 ? "Opportunity" : "Mystery") : ENCOUNTER_TYPES[Math.floor(roll * 3)]; }
+function encounterType(hex, roll) { return hex.danger === 0 ? (hex.relicFound || roll < .5 ? "Opportunity" : "Mystery") : ENCOUNTER_TYPES[Math.floor(roll * 3)]; }
 
 function createInitialState() {
   return {
@@ -101,7 +101,7 @@ function enemyDamage(hex, armor) {
 
 function resolveEncounter(choice) {
   const encounter = state.activeEncounter;
-  if (!encounter) return;
+  if (!encounter || !["Engage","Observe","Avoid","Guard"].includes(choice) || (choice === "Guard" && encounter.type !== "Threat")) return;
 
   const hex = state.hexes.find((h) => h.id === encounter.hexId);
   if (encounter.type === "Threat" && choice === "Guard") {
@@ -129,7 +129,7 @@ function resolveEncounter(choice) {
         state.gold += 3; state.xp += 3; state.rank = 1 + Math.floor(state.xp / 9);
         hex.danger = Math.max(0, hex.danger - 2);
         state.safety = Math.min(10, state.safety + 1);
-        addLog("You break the threat and secure safer roads.", "good");
+        addLog("Victory: +3 gold, +3 XP. You secure safer roads.", "good");
 
     } else if (choice === "Observe") {
       maybeAddRumor(hex, false);
@@ -269,7 +269,7 @@ function render() {
     btn.disabled = Boolean(state.activeEncounter);
     btn.innerHTML = `
       <div><strong>${regionName(hex)}</strong></div>
-      <div class="hex-meta">${hex.explored ? "Visited" : "Unknown"} · ${hex.terrain} · ${hex.danger === 0 ? "Secured" : dangerLabel(hex.danger)}</div>
+      <div class="hex-meta">${hex.explored ? "Visited" : "Unknown"} · ${hex.terrain} · ${hex.danger === 0 ? "Secured" : dangerLabel(hex.danger)}${hex.relicFound ? " · Relic recovered" : ""}</div>
     `;
     btn.addEventListener("click", () => travelToHex(hex));
     hexGrid.appendChild(btn);
@@ -279,5 +279,5 @@ function render() {
 }
 
 
-addLog("Session 1 prototype initialized. Hearthvale awaits.");
+addLog("Hearthvale awaits. Explore a region, recover relics, and secure the roads.");
 render();
