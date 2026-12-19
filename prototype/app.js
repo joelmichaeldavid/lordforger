@@ -2,7 +2,7 @@ const SEGMENTS = ["Morning", "Midday", "Evening", "Night"];
 const ENCOUNTER_TYPES = ["Threat", "Opportunity", "Mystery"];
 const REGION_NAMES = ["Whispering Woods","Old Watchtower","Stonebreak Ridge","Reedwater Fen","Foxglove Grove","Fallen Abbey","Sunmeadow Hills","Silvermere Marsh","Oakheart Wood"];
 function regionName(hex) { return REGION_NAMES[hex.id - 1] || `Hex ${hex.id}`; }
-function encounterType(hex, roll) { return hex.danger === 0 ? (hex.relicFound || roll < .5 ? "Opportunity" : "Mystery") : ENCOUNTER_TYPES[Math.floor(roll * 3)]; }
+function encounterType(hex, roll) { return hex.danger === 0 ? (hex.relicFound || roll < .5 ? "Opportunity" : "Mystery") : hex.relicFound ? (roll < .65 ? "Threat" : "Opportunity") : ENCOUNTER_TYPES[Math.floor(roll * 3)]; }
 
 function createInitialState() {
   return {
@@ -214,7 +214,8 @@ function resetRun() {
 }
 
 function dangerLabel(value) {
-  if (value <= 2) return "Calm";
+  if (value === 0) return "Secured";
+  if (value <= 2) return "Low danger";
   if (value <= 4) return "Uneasy";
   if (value <= 6) return "Dangerous";
   return "Deadly";
@@ -265,7 +266,7 @@ function render() {
   hexGrid.innerHTML = "";
   state.hexes.forEach((hex) => {
     const btn = document.createElement("button");
-    btn.className = "hex-btn terrain-" + hex.terrain.toLowerCase();
+    btn.className = "hex-btn terrain-" + hex.terrain.toLowerCase() + (hex.danger === 0 ? " secured" : "") + (hex.relicFound ? " relic-found" : "");
     btn.disabled = Boolean(state.activeEncounter);
     btn.innerHTML = `
       <div><strong>${regionName(hex)}</strong></div>
