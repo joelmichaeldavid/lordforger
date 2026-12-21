@@ -85,8 +85,9 @@ function passiveWorldTick() {
 function startEncounter(hex) {
   const type = encounterType(hex, Math.random());
 
+  const foes = { Forest: "a wounded boar guards its young", Ruins: "a restless stone sentinel bars the archway", Hills: "a ridge wolf circles the trail", Marsh: "a mire serpent rises from the reeds" };
   const flavor = {
-    Threat: `${regionName(hex)}: a territorial beast blocks the road.`,
+    Threat: `${regionName(hex)}: ${foes[hex.terrain] || "a territorial beast blocks the road"}.`,
     Opportunity: `${regionName(hex)}: a traveling merchant offers supplies in exchange for safe passage.`,
     Mystery: `${regionName(hex)}: strange signs circle an old marker.`,
   };
@@ -133,6 +134,7 @@ function resolveEncounter(choice) {
 
     } else if (choice === "Observe") {
       maybeAddRumor(hex, false);
+      if (!hex.scouted) { hex.scouted = true; state.xp += 1; state.rank = 1 + Math.floor(state.xp / 9); addLog("Your first survey of this region earns +1 XP.", "good"); }
       addLog("You study tracks and return with useful warnings.", "");
     } else {
       hex.danger = Math.min(10, hex.danger + 1);
