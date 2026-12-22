@@ -144,11 +144,13 @@ function resolveEncounter(choice) {
 
   if (encounter.type === "Opportunity") {
     if (choice === "Engage") {
-      state.gold += 2; state.xp += 1; state.rank = 1 + Math.floor(state.xp / 9);
+      const firstTrade = !hex.tradeCompleted;
+      hex.tradeCompleted = true;
+      if (firstTrade) { state.gold += 2; state.xp += 1; state.rank = 1 + Math.floor(state.xp / 9); }
       state.prosperity = Math.min(10, state.prosperity + 2);
       state.supplies = Math.min(20, state.supplies + 1);
       maybeAddRumor(hex, true);
-      addLog("The deal pays off: +2 gold, +1 XP. Hearthvale hears good news.", "good");
+      addLog(firstTrade ? "The deal pays off: +2 gold, +1 XP. Hearthvale hears good news." : "The merchant replenishes your supplies. The trade route is already established.", "good");
     } else if (choice === "Observe") {
       state.prosperity = Math.min(10, state.prosperity + 1);
       addLog("You gather intel and take a smaller gain.", "");
@@ -235,7 +237,7 @@ function renderEncounter() {
     <p>${e.text}</p>
     ${e.enemyHp != null ? `<p>Foe vitality: ${e.enemyHp} · Retaliation: ${enemyDamage(state.hexes.find(h => h.id === e.hexId), state.armor)} · Your strike: ${3 + state.rank + state.weapon + (e.prepared ? 3 : 0)}</p>` : ""}
     <div class="encounter-actions">
-      <button data-choice="Engage">${e.type === "Threat" ? "Strike" : e.type === "Mystery" ? "Investigate" : "Trade"}</button>
+      <button data-choice="Engage">${e.type === "Threat" ? "Strike" : e.type === "Mystery" ? "Investigate" : state.hexes.find(h => h.id === e.hexId).tradeCompleted ? "Resupply" : "Trade"}</button>
       ${e.type === "Threat" ? `<button data-choice="Guard" ${e.prepared || state.hp <= Math.max(0, enemyDamage(state.hexes.find(h => h.id === e.hexId), state.armor)-2) ? "disabled" : ""}>Brace · next strike +3</button>` : ""}
       <button data-choice="Observe">${e.type === "Threat" ? "Scout & retreat" : "Observe"}</button>
       <button data-choice="Avoid">Avoid</button>
