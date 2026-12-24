@@ -97,7 +97,8 @@ function startEncounter(hex) {
 }
 
 function enemyDamage(hex, armor) {
-  return Math.max(1, 4 + Math.floor(hex.danger / 3) - armor);
+  const terrainBonus = hex.terrain === "Ruins" ? 1 : hex.terrain === "Marsh" ? -1 : 0;
+  return Math.max(1, 4 + Math.floor(hex.danger / 3) + terrainBonus - armor);
 }
 
 function resolveEncounter(choice) {
