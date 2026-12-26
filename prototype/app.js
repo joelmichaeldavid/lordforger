@@ -203,10 +203,11 @@ function restInHearthvale() {
     addLog("Resolve the current encounter before resting.", "warn");
     return;
   }
+  const fed = state.supplies > 0;
+  if (fed) state.supplies--;
   advanceTime(1);
-  state.hp = Math.min(12,state.hp+4);
-  state.supplies = Math.min(20, state.supplies + 1);
-  addLog("You regroup in Hearthvale and prepare for the next push.", "");
+  state.hp = Math.min(12, state.hp + (fed ? 4 : 2));
+  addLog(fed ? "You spend one supply on a meal and recover up to 4 vitality." : "The shrine offers shelter. Recover up to 2 vitality without supplies.", "");
   render();
 }
 
