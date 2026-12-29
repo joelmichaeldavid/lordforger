@@ -2,7 +2,11 @@ const SEGMENTS = ["Morning", "Midday", "Evening", "Night"];
 const ENCOUNTER_TYPES = ["Threat", "Opportunity", "Mystery"];
 const REGION_NAMES = ["Whispering Woods","Old Watchtower","Stonebreak Ridge","Reedwater Fen","Foxglove Grove","Fallen Abbey","Sunmeadow Hills","Silvermere Marsh","Oakheart Wood"];
 function regionName(hex) { return REGION_NAMES[hex.id - 1] || `Hex ${hex.id}`; }
-function encounterType(hex, roll) { return hex.danger === 0 ? (hex.relicFound || roll < .5 ? "Opportunity" : "Mystery") : hex.relicFound ? (roll < .65 ? "Threat" : "Opportunity") : ENCOUNTER_TYPES[Math.floor(roll * 3)]; }
+function encounterType(hex, roll) {
+  if (hex.danger === 0) return hex.relicFound ? "Opportunity" : "Mystery";
+  if (hex.scouted && !hex.relicFound) return "Mystery";
+  return hex.relicFound ? (roll < .65 ? "Threat" : "Opportunity") : ENCOUNTER_TYPES[Math.floor(roll * 3)];
+}
 
 function createInitialState() {
   return {
@@ -203,6 +207,7 @@ function restInHearthvale() {
     addLog("Resolve the current encounter before resting.", "warn");
     return;
   }
+  if (state.hp >= 12) { addLog("You are already fully rested.", ""); return; }
   const fed = state.supplies > 0;
   if (fed) state.supplies--;
   advanceTime(1);
