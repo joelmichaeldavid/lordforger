@@ -5,7 +5,7 @@ function regionName(hex) { return REGION_NAMES[hex.id - 1] || `Hex ${hex.id}`; }
 function encounterType(hex, roll) {
   if (hex.danger === 0) return hex.relicFound ? "Opportunity" : "Mystery";
   if (hex.scouted && !hex.relicFound) return "Mystery";
-  return hex.relicFound ? (roll < .65 ? "Threat" : "Opportunity") : ENCOUNTER_TYPES[Math.floor(roll * 3)];
+  return hex.relicFound ? "Threat" : ENCOUNTER_TYPES[Math.floor(roll * 3)];
 }
 
 function createInitialState() {
@@ -202,6 +202,13 @@ function travelToHex(hex) {
   render();
 }
 
+function buySupplies() {
+  if (state.activeEncounter || state.gold < 1 || state.supplies >= 20) return;
+  state.gold--; state.supplies = Math.min(20, state.supplies + 3);
+  addLog("Hearthvale market: purchased provisions for 1 gold.", "good");
+  render();
+}
+
 function restInHearthvale() {
   if (state.activeEncounter) {
     addLog("Resolve the current encounter before resting.", "warn");
@@ -240,7 +247,7 @@ function renderEncounter() {
   }
 
   encounterBox.innerHTML = `
-    <p><strong>${e.type}</strong></p>
+    <p><strong>${e.type}</strong> · ${regionName(state.hexes.find(h => h.id === e.hexId))}</p>
     <p>${e.text}</p>
     ${e.enemyHp != null ? `<p>Foe vitality: ${e.enemyHp} · Retaliation: ${enemyDamage(state.hexes.find(h => h.id === e.hexId), state.armor)} · Your strike: ${3 + state.rank + state.weapon + (e.prepared ? 3 : 0)}</p>` : ""}
     <div class="encounter-actions">
@@ -267,12 +274,14 @@ function render() {
     <p><strong>Expedition goal:</strong> Secure all nine regions and recover their relics.</p>
     <p>Roads secured: ${state.hexes.filter(h=>h.danger===0).length}/9 · Relics: ${state.hexes.filter(h=>h.relicFound).length}/9</p>
     ${state.hexes.every(h=>h.danger===0 && h.relicFound) ? "<p><strong>Hearthvale restored! Your legend has begun.</strong></p>" : ""}
-    <p><strong>Supplies:</strong> ${state.supplies}</p>
+    <p><strong>Supplies:</strong> ${state.supplies}/20</p>
+    <button id="buySuppliesBtn" ${state.activeEncounter || state.gold < 1 || state.supplies >= 20 ? "disabled" : ""}>Buy provisions · 3 supplies / 1g</button>
     <p><strong>Hearthvale Safety:</strong> ${state.safety}/10</p>
     <p><strong>Hearthvale Prosperity:</strong> ${state.prosperity}/10</p>
     <p><strong>Latest Rumors:</strong><br>${state.knownRumors.slice(-2).join("<br>") || "No rumors yet."}</p>
   `;
 
+  document.getElementById("buySuppliesBtn").addEventListener("click", buySupplies);
   worldState.querySelectorAll("[data-upgrade]").forEach(btn => btn.addEventListener("click", () => upgrade(btn.dataset.upgrade)));
   hexGrid.innerHTML = "";
   state.hexes.forEach((hex) => {
