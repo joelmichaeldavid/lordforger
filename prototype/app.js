@@ -4,7 +4,7 @@ const REGION_NAMES = ["Whispering Woods","Old Watchtower","Stonebreak Ridge","Re
 function regionName(hex) { return REGION_NAMES[hex.id - 1] || `Hex ${hex.id}`; }
 function encounterType(hex, roll) {
   if (hex.danger === 0) return hex.relicFound ? "Opportunity" : "Mystery";
-  if (hex.scouted && !hex.relicFound) return "Mystery";
+  if ((hex.scouted || hex.tradeCompleted) && !hex.relicFound) return "Mystery";
   return hex.relicFound ? "Threat" : ENCOUNTER_TYPES[Math.floor(roll * 3)];
 }
 
@@ -174,7 +174,8 @@ function resolveEncounter(choice) {
       maybeAddRumor(hex, false);
     } else if (choice === "Observe") {
       maybeAddRumor(hex, false);
-      addLog("You record what you saw and map safer routes.", "good");
+      hex.scouted = true;
+      addLog("You record what you saw and map safer routes. The relic site is now marked.", "good");
     } else {
       addLog("You mark the site and choose caution over risk.", "");
     }
